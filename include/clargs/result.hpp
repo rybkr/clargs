@@ -4,8 +4,10 @@
 #include <any>
 #include <cstddef>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <string_view>
+#include <typeinfo>
 #include <unordered_map>
 #include <vector>
 
@@ -18,11 +20,12 @@ class parse_result {
     [[nodiscard]] bool has(std::string_view id) const;
     [[nodiscard]] std::size_t count(std::string_view id) const;
 
-    template <typename T> [[nodiscard]] const T &get(std::string_view id) const;
+    template<typename T> [[nodiscard]] const T &get(std::string_view id) const;
 
-    template <typename T> [[nodiscard]] const T *get_if(std::string_view id) const;
+    template<typename T> [[nodiscard]] const T *get_if(std::string_view id) const;
 
-    template <typename T> [[nodiscard]] const std::vector<T> &get_all(std::string_view id) const;
+    template<typename T> [[nodiscard]] const std::vector<T> &get_all(std::string_view id) const;
+    template<typename T> [[nodiscard]] const std::vector<T> *get_all_if(std::string_view id) const;
 
     [[nodiscard]] std::string_view selected_command() const noexcept;
     [[nodiscard]] const parse_result *subcommand_result() const noexcept;
@@ -47,11 +50,19 @@ class parse_result {
     std::shared_ptr<parse_result> subcommand_{};
 };
 
-template <typename T> const T &parse_result::get(std::string_view id) const {
-    return std::any_cast<const T &>(values_.at(std::string(id)));
+template<typename T> const T &parse_result::get(std::string_view id) const {
+    auto it = values_.find(std::string(id));
+    if (it == values_.end()) {
+        throw std::out_of_range("clargs: no value stored for argument '" + std::string(id) + "'");
+    }
+    auto value = std::any_cast<T>(&it->second);
+    if (value == nullptr) {
+        throw std::runtime_error("clargs: argument '" + std::string(id) + "' was requested with the wrong type");
+    }
+    return *value;
 }
 
-template <typename T> const T *parse_result::get_if(std::string_view id) const {
+template<typename T> const T *parse_result::get_if(std::string_view id) const {
     auto it = values_.find(std::string(id));
     if (it == values_.end()) {
         return nullptr;
@@ -59,8 +70,25 @@ template <typename T> const T *parse_result::get_if(std::string_view id) const {
     return std::any_cast<T>(&it->second);
 }
 
-template <typename T> const std::vector<T> &parse_result::get_all(std::string_view id) const {
-    return std::any_cast<const std::vector<T> &>(multi_values_.at(std::string(id)));
+template<typename T> const std::vector<T> &parse_result::get_all(std::string_view id) const {
+    auto it = multi_values_.find(std::string(id));
+    if (it == multi_values_.end()) {
+        throw std::out_of_range("clargs: no repeated values stored for argument '" + std::string(id) + "'");
+    }
+    auto values = std::any_cast<std::vector<T>>(&it->second);
+    if (values == nullptr) {
+        throw std::runtime_error("clargs: repeated argument '" + std::string(id) +
+                                 "' was requested with the wrong type");
+    }
+    return *values;
+}
+
+template<typename T> const std::vector<T> *parse_result::get_all_if(std::string_view id) const {
+    auto it = multi_values_.find(std::string(id));
+    if (it == multi_values_.end()) {
+        return nullptr;
+    }
+    return std::any_cast<std::vector<T>>(&it->second);
 }
 
 } // namespace clargs

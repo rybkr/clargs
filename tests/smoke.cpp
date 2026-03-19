@@ -1,5 +1,6 @@
 #include <cassert>
 #include <cstdlib>
+#include <stdexcept>
 #include <string>
 
 #include "clargs/clargs.hpp"
@@ -20,8 +21,18 @@ void test_basic_parse() {
     const auto &parsed = result.value();
     assert(parsed.count("verbose") == 2);
     assert(parsed.get<int>("port") == 8080);
+    assert(parsed.get_if<int>("port") != nullptr);
+    assert(parsed.get_if<std::string>("port") == nullptr);
     assert(parsed.get<std::string>("host") == "127.0.0.1");
     assert(parsed.get<std::string>("input") == "file.txt");
+
+    bool wrong_type_threw = false;
+    try {
+        (void)parsed.get<std::string>("port");
+    } catch (const std::runtime_error &) {
+        wrong_type_threw = true;
+    }
+    assert(wrong_type_threw);
 }
 
 void test_multi_option_and_terminator() {
@@ -37,6 +48,8 @@ void test_multi_option_and_terminator() {
     assert(includes.size() == 2);
     assert(includes[0] == "inc1");
     assert(includes[1] == "inc2");
+    assert(result.value().get_all_if<std::string>("include") != nullptr);
+    assert(result.value().get_all_if<int>("include") == nullptr);
     assert(result.value().get<std::string>("path") == "-literal");
 }
 
@@ -48,6 +61,7 @@ void test_duplicate_option_error() {
     auto result = parser.parse(5, argv);
     assert(!result);
     assert(result.error().code == clargs::error_code::duplicate_option);
+    assert(result.error().message == "duplicate option '--port'");
 }
 
 void test_required_error() {
@@ -58,6 +72,7 @@ void test_required_error() {
     auto result = parser.parse(1, argv);
     assert(!result);
     assert(result.error().code == clargs::error_code::missing_required);
+    assert(result.error().message == "missing required argument 'port'");
 }
 
 void test_subcommand_dispatch() {
@@ -123,6 +138,7 @@ void test_unknown_subcommand_error() {
     assert(!result);
     assert(result.error().code == clargs::error_code::unknown_command);
     assert(result.error().token == "deploy");
+    assert(result.error().message == "unknown command 'deploy'");
 }
 
 void test_program_name_used_in_help() {
@@ -158,6 +174,27 @@ void test_version_in_help() {
     assert(result.error().message.find("--version") != std::string::npos);
 }
 
+void test_unknown_option_error_message() {
+    clargs::parser parser("tool");
+
+    const char *argv[] = {"tool", "--bogus"};
+    auto result = parser.parse(2, argv);
+    assert(!result);
+    assert(result.error().code == clargs::error_code::unknown_option);
+    assert(result.error().message == "unknown option '--bogus'");
+}
+
+void test_missing_value_error_message() {
+    clargs::parser parser("tool");
+    parser.option<int>("port", "--port", 'p');
+
+    const char *argv[] = {"tool", "--port"};
+    auto result = parser.parse(2, argv);
+    assert(!result);
+    assert(result.error().code == clargs::error_code::missing_value);
+    assert(result.error().message == "missing value for option '--port'");
+}
+
 } // namespace
 
 int main() {
@@ -173,5 +210,7 @@ int main() {
     test_program_name_used_in_help();
     test_version_request();
     test_version_in_help();
+    test_unknown_option_error_message();
+    test_missing_value_error_message();
     return EXIT_SUCCESS;
 }

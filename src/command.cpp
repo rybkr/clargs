@@ -22,6 +22,10 @@ parse_error make_error(error_code code, std::string message, std::string_view to
     return parse_error{code, std::move(message), std::string(token)};
 }
 
+std::string quoted(std::string_view value) {
+    return "'" + std::string(value) + "'";
+}
+
 std::string positional_label(const detail::option_spec &spec) {
     return spec.required ? "<" + spec.id + ">" : "[" + spec.id + "]";
 }
@@ -63,7 +67,8 @@ std::string format_help(const command &command_def, std::string_view command_pat
     }
 
     out << "Usage: " << command_path;
-    if (!command_def.state().options.empty() || command_def.help_flag_enabled() || !command_def.version_text().empty()) {
+    if (!command_def.state().options.empty() || command_def.help_flag_enabled() ||
+        !command_def.version_text().empty()) {
         out << " [options]";
     }
 
@@ -146,17 +151,18 @@ expected<std::monostate, parse_error> validate_configuration(const command &comm
         }
         if (spec.required && spec.has_default) {
             return make_error(error_code::invalid_configuration,
-                              "an option cannot be required and have a default value", spec.id);
+                              "argument " + quoted(spec.id) + " cannot be required and have a default value", spec.id);
         }
 
         if (!ids.emplace(spec.id, &spec).second) {
-            return make_error(error_code::invalid_configuration, "duplicate option id", spec.id);
+            return make_error(error_code::invalid_configuration, "duplicate argument id " + quoted(spec.id), spec.id);
         }
 
         if (spec.kind_value == detail::option_spec::kind::positional) {
             if (!spec.long_name.empty() || spec.short_name.has_value()) {
                 return make_error(error_code::invalid_configuration,
-                                  "positional arguments cannot have short or long option names", spec.id);
+                                  "positional argument " + quoted(spec.id) + " cannot have short or long option names",
+                                  spec.id);
             }
             has_positional = true;
             continue;
@@ -164,29 +170,33 @@ expected<std::monostate, parse_error> validate_configuration(const command &comm
 
         if (spec.long_name.empty() && !spec.short_name.has_value()) {
             return make_error(error_code::invalid_configuration,
-                              "an option must declare at least one short or long name", spec.id);
+                              "argument " + quoted(spec.id) + " must declare at least one short or long name", spec.id);
         }
         if (!spec.long_name.empty() &&
             (spec.long_name.size() < 3 || spec.long_name.rfind("--", 0) != 0 || spec.long_name == "--")) {
-            return make_error(error_code::invalid_configuration, "long option names must begin with --", spec.id);
+            return make_error(error_code::invalid_configuration,
+                              "argument " + quoted(spec.id) + " has an invalid long name " + quoted(spec.long_name),
+                              spec.id);
         }
         if (spec.short_name.has_value() && *spec.short_name == '-') {
-            return make_error(error_code::invalid_configuration, "short option names must be a single non-dash character",
-                              spec.id);
+            return make_error(error_code::invalid_configuration,
+                              "argument " + quoted(spec.id) + " has an invalid short name '-'", spec.id);
         }
         if (command_def.help_flag_enabled()) {
             if (spec.long_name == "--help" || spec.short_name == 'h') {
                 return make_error(error_code::invalid_configuration,
-                                  "built-in help flag conflicts with an explicitly declared option", spec.id);
+                                  "argument " + quoted(spec.id) + " conflicts with the built-in help flag", spec.id);
             }
         }
 
         if (!spec.long_name.empty() && !long_names.emplace(spec.long_name, &spec).second) {
-            return make_error(error_code::invalid_configuration, "duplicate long option", spec.long_name);
+            return make_error(error_code::invalid_configuration, "duplicate long option " + quoted(spec.long_name),
+                              spec.long_name);
         }
 
         if (spec.short_name.has_value() && !short_names.emplace(*spec.short_name, &spec).second) {
-            return make_error(error_code::invalid_configuration, "duplicate short option",
+            return make_error(error_code::invalid_configuration,
+                              "duplicate short option " + quoted(std::string(1, *spec.short_name)),
                               std::string(1, *spec.short_name));
         }
     }
@@ -201,7 +211,9 @@ expected<std::monostate, parse_error> validate_configuration(const command &comm
             return make_error(error_code::invalid_configuration, "subcommands must have a non-empty name");
         }
         if (!subcommand_names.emplace(subcommand->state().name, subcommand.get()).second) {
-            return make_error(error_code::invalid_configuration, "duplicate subcommand name", subcommand->state().name);
+            return make_error(error_code::invalid_configuration,
+                              "duplicate subcommand name " + quoted(subcommand->state().name),
+                              subcommand->state().name);
         }
     }
 
@@ -215,7 +227,7 @@ expected<std::string_view, parse_error> consume_value(std::string_view token, in
     }
 
     if (index + 1 >= argc || argv[index + 1] == nullptr) {
-        return make_error(error_code::missing_value, "missing value for option", token);
+        return make_error(error_code::missing_value, "missing value for option " + quoted(token), token);
     }
 
     ++index;
@@ -226,7 +238,7 @@ expected<std::monostate, parse_error> validate_value(const detail::option_spec &
                                                      std::string_view token) {
     if (spec.validator && !spec.validator(value)) {
         auto message = spec.validator_message.empty() ? "validation failed" : spec.validator_message;
-        return make_error(error_code::invalid_value, message, token);
+        return make_error(error_code::invalid_value, "invalid value for " + quoted(spec.id) + ": " + message, token);
     }
     return std::monostate{};
 }
@@ -234,7 +246,8 @@ expected<std::monostate, parse_error> validate_value(const detail::option_spec &
 expected<std::monostate, parse_error> store_option_value(parse_result &result, const detail::option_spec &spec,
                                                          std::string_view raw_value, std::string_view token) {
     if (!spec.converter) {
-        return make_error(error_code::invalid_configuration, "option is missing a converter", spec.id);
+        return make_error(error_code::invalid_configuration,
+                          "argument " + quoted(spec.id) + " is missing a converter", spec.id);
     }
 
     auto converted = spec.converter(raw_value);
@@ -242,6 +255,9 @@ expected<std::monostate, parse_error> store_option_value(parse_result &result, c
         auto error = converted.error();
         if (error.token.empty()) {
             error.token = std::string(token);
+        }
+        if (error.message.empty()) {
+            error.message = "invalid value for " + quoted(spec.id);
         }
         return error;
     }
@@ -254,12 +270,13 @@ expected<std::monostate, parse_error> store_option_value(parse_result &result, c
     if (spec.kind_value == detail::option_spec::kind::multi_option) {
         auto &bucket = result.multi_value_slot(spec.id);
         if (!spec.append_value) {
-            return make_error(error_code::invalid_configuration, "multi option is missing an append function", spec.id);
+            return make_error(error_code::invalid_configuration,
+                              "multi option " + quoted(spec.id) + " is missing an append function", spec.id);
         }
         spec.append_value(bucket, std::move(converted.value()));
     } else {
         if (result.contains_value(spec.id)) {
-            return make_error(error_code::duplicate_option, "duplicate option", token);
+            return make_error(error_code::duplicate_option, "duplicate option " + quoted(token), token);
         }
         result.set_value(spec.id, std::move(converted.value()));
     }
@@ -291,15 +308,15 @@ std::vector<const detail::option_spec *> positional_specs(const command &command
 
 expected<std::monostate, parse_error> finalize_result(const command &command_def, parse_result &result) {
     for (const auto &spec : command_def.state().options) {
-        const bool present = result.contains_value(spec.id) || result.contains_multi_value(spec.id) ||
-                             result.count(spec.id) > 0;
+        const bool present =
+            result.contains_value(spec.id) || result.contains_multi_value(spec.id) || result.count(spec.id) > 0;
 
         if (!present && spec.has_default) {
             result.set_value(spec.id, spec.default_value);
         }
 
         if (spec.required && !present && !spec.has_default) {
-            return make_error(error_code::missing_required, "missing required argument", spec.id);
+            return make_error(error_code::missing_required, "missing required argument " + quoted(spec.id), spec.id);
         }
 
         if (spec.has_default) {
@@ -389,13 +406,14 @@ expected<parse_result, parse_error> parse_impl(const command &command_def, int a
             auto option_name = token.substr(0, equal);
             auto it = long_names.find(option_name);
             if (it == long_names.end()) {
-                return make_error(error_code::unknown_option, "unknown option", token);
+                return make_error(error_code::unknown_option, "unknown option " + quoted(token), token);
             }
 
             const auto &spec = *it->second;
             if (spec.kind_value == detail::option_spec::kind::flag) {
                 if (equal != std::string_view::npos) {
-                    return make_error(error_code::unexpected_argument, "flag does not accept a value", token);
+                    return make_error(error_code::unexpected_argument,
+                                      "flag " + quoted(option_name) + " does not accept a value", token);
                 }
                 auto applied = apply_flag(result, spec, token);
                 if (!applied) {
@@ -421,7 +439,9 @@ expected<parse_result, parse_error> parse_impl(const command &command_def, int a
                 const char short_name = token[offset];
                 auto it = short_names.find(short_name);
                 if (it == short_names.end()) {
-                    return make_error(error_code::unknown_option, "unknown option", std::string("-") + short_name);
+                    return make_error(error_code::unknown_option,
+                                      "unknown option " + quoted(std::string("-") + short_name),
+                                      std::string("-") + short_name);
                 }
 
                 const auto &spec = *it->second;
@@ -449,9 +469,9 @@ expected<parse_result, parse_error> parse_impl(const command &command_def, int a
 
         if (positional_index >= positionals.size()) {
             if (parse_options && !command_def.subcommands().empty()) {
-                return make_error(error_code::unknown_command, "unknown command", token);
+                return make_error(error_code::unknown_command, "unknown command " + quoted(token), token);
             }
-            return make_error(error_code::unexpected_argument, "unexpected positional argument", token);
+            return make_error(error_code::unexpected_argument, "unexpected positional argument " + quoted(token), token);
         }
 
         const auto &spec = *positionals[positional_index++];
