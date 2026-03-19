@@ -22,16 +22,6 @@ parse_error make_error(error_code code, std::string message, std::string_view to
     return parse_error{code, std::move(message), std::string(token)};
 }
 
-std::string display_name(const command &command_def, const char *const *argv) {
-    if (!command_def.state().name.empty()) {
-        return command_def.state().name;
-    }
-    if (argv != nullptr && argv[0] != nullptr && std::string_view(argv[0]).size() > 0) {
-        return std::string(argv[0]);
-    }
-    return "program";
-}
-
 std::string positional_label(const detail::option_spec &spec) {
     return spec.required ? "<" + spec.id + ">" : "[" + spec.id + "]";
 }
@@ -63,15 +53,14 @@ void append_section_line(std::ostringstream &out, std::string_view label, std::s
     out << '\n';
 }
 
-std::string format_help(const command &command_def, const char *const *argv) {
+std::string format_help(const command &command_def, std::string_view command_path) {
     std::ostringstream out;
-    const auto name = display_name(command_def, argv);
 
     if (!command_def.state().description.empty()) {
         out << command_def.state().description << "\n\n";
     }
 
-    out << "Usage: " << name;
+    out << "Usage: " << command_path;
     if (!command_def.state().options.empty() || command_def.help_flag_enabled()) {
         out << " [options]";
     }
@@ -317,7 +306,8 @@ expected<std::monostate, parse_error> finalize_result(const command &command_def
     return std::monostate{};
 }
 
-expected<parse_result, parse_error> parse_impl(const command &command_def, int argc, const char *const *argv) {
+expected<parse_result, parse_error> parse_impl(const command &command_def, int argc, const char *const *argv,
+                                               std::string command_path) {
     auto config = validate_configuration(command_def);
     if (!config) {
         return config.error();
@@ -325,6 +315,10 @@ expected<parse_result, parse_error> parse_impl(const command &command_def, int a
 
     if (argc < 0) {
         return make_error(error_code::invalid_configuration, "argc must be non-negative");
+    }
+
+    if (command_path.empty()) {
+        command_path = command_def.display_name(argv);
     }
 
     parse_result result{};
@@ -354,7 +348,7 @@ expected<parse_result, parse_error> parse_impl(const command &command_def, int a
         std::string_view token(argv[i]);
 
         if (parse_options && command_def.help_flag_enabled() && (token == "--help" || token == "-h")) {
-            return make_error(error_code::help_requested, format_help(command_def, argv), token);
+            return make_error(error_code::help_requested, format_help(command_def, command_path), token);
         }
 
         if (parse_options && token == "--") {
@@ -365,7 +359,10 @@ expected<parse_result, parse_error> parse_impl(const command &command_def, int a
         if (parse_options && !command_def.subcommands().empty()) {
             if (const command *subcommand = match_subcommand(command_def.subcommands(), token)) {
                 result.set_selected_command(std::string(token));
-                auto sub_result = subcommand->parse(argc - i, argv + i);
+                auto sub_path = command_path;
+                sub_path += " ";
+                sub_path += token;
+                auto sub_result = parse_impl(*subcommand, argc - i, argv + i, std::move(sub_path));
                 if (!sub_result) {
                     return sub_result.error();
                 }
@@ -438,6 +435,9 @@ expected<parse_result, parse_error> parse_impl(const command &command_def, int a
         }
 
         if (positional_index >= positionals.size()) {
+            if (parse_options && !command_def.subcommands().empty()) {
+                return make_error(error_code::unknown_command, "unknown command", token);
+            }
             return make_error(error_code::unexpected_argument, "unexpected positional argument", token);
         }
 
@@ -463,6 +463,16 @@ command::command() = default;
 command::command(std::string_view name) { state_.name = std::string(name); }
 
 command::~command() = default;
+
+std::string command::display_name(const char *const *argv) const {
+    if (!state_.name.empty()) {
+        return state_.name;
+    }
+    if (argv != nullptr && argv[0] != nullptr && std::string_view(argv[0]).size() > 0) {
+        return std::string(argv[0]);
+    }
+    return "program";
+}
 
 command &command::description(std::string_view text) {
     state_.description = std::string(text);
@@ -500,7 +510,7 @@ expected<parse_result, parse_error> command::parse(int argc, char **argv) const 
 }
 
 expected<parse_result, parse_error> command::parse(int argc, const char *const *argv) const {
-    return parse_impl(*this, argc, argv);
+    return parse_impl(*this, argc, argv, {});
 }
 
 detail::option_spec &command::add_option(detail::option_spec spec) {

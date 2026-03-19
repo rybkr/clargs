@@ -17,6 +17,7 @@ class parser final : public command {
 
     [[nodiscard]] std::string_view program_name() const noexcept;
     [[nodiscard]] std::string_view version_text() const noexcept;
+    [[nodiscard]] std::string display_name(const char *const *argv) const override;
 
   private:
     std::string program_name_{};

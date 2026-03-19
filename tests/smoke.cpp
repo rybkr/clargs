@@ -100,7 +100,7 @@ void test_subcommand_help_request() {
     auto result = parser.parse(3, argv);
     assert(!result);
     assert(result.error().code == clargs::error_code::help_requested);
-    assert(result.error().message.find("Usage: build [options]") != std::string::npos);
+    assert(result.error().message.find("Usage: tool build [options]") != std::string::npos);
     assert(result.error().message.find("--jobs <value>") != std::string::npos);
 }
 
@@ -114,6 +114,28 @@ void test_invalid_configuration() {
     assert(result.error().code == clargs::error_code::invalid_configuration);
 }
 
+void test_unknown_subcommand_error() {
+    clargs::parser parser("tool");
+    parser.add_command("build", "Build artifacts");
+
+    const char *argv[] = {"tool", "deploy"};
+    auto result = parser.parse(2, argv);
+    assert(!result);
+    assert(result.error().code == clargs::error_code::unknown_command);
+    assert(result.error().token == "deploy");
+}
+
+void test_program_name_used_in_help() {
+    clargs::parser parser("clargs-demo");
+    parser.flag("verbose", "--verbose", 'v');
+
+    const char *argv[] = {"actual-binary", "--help"};
+    auto result = parser.parse(2, argv);
+    assert(!result);
+    assert(result.error().code == clargs::error_code::help_requested);
+    assert(result.error().message.find("Usage: clargs-demo [options]") != std::string::npos);
+}
+
 } // namespace
 
 int main() {
@@ -125,5 +147,7 @@ int main() {
     test_help_request();
     test_subcommand_help_request();
     test_invalid_configuration();
+    test_unknown_subcommand_error();
+    test_program_name_used_in_help();
     return EXIT_SUCCESS;
 }

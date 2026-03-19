@@ -18,4 +18,11 @@ std::string_view parser::program_name() const noexcept { return program_name_; }
 
 std::string_view parser::version_text() const noexcept { return version_; }
 
+std::string parser::display_name(const char *const *argv) const {
+    if (!program_name_.empty()) {
+        return program_name_;
+    }
+    return command::display_name(argv);
+}
+
 } // namespace clargs
