@@ -27,7 +27,14 @@ class parse_result {
     [[nodiscard]] std::string_view selected_command() const noexcept;
     [[nodiscard]] const parse_result *subcommand_result() const noexcept;
 
+    [[nodiscard]] bool contains_value(std::string_view id) const;
+    [[nodiscard]] bool contains_multi_value(std::string_view id) const;
+    [[nodiscard]] const std::any *find_value_any(std::string_view id) const;
+    void increment_count(std::string_view id);
+    void set_value(std::string id, std::any value);
+    std::any &multi_value_slot(std::string_view id);
     void set_selected_command(std::string name);
+    void set_subcommand_result(parse_result result);
 
   private:
     friend class command;

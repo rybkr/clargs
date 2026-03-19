@@ -8,6 +8,7 @@
 #include <string_view>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 #include "clargs/error.hpp"
 #include "clargs/expected.hpp"
@@ -31,6 +32,7 @@ struct option_spec {
     std::string validator_message{};
     std::function<bool(const std::any &)> validator{};
     std::function<expected<std::any, parse_error>(std::string_view)> converter{};
+    std::function<void(std::any &, std::any)> append_value{};
 };
 
 } // namespace detail

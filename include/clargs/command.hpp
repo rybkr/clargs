@@ -49,6 +49,9 @@ class command {
     expected<parse_result, parse_error> parse(int argc, char **argv) const;
     expected<parse_result, parse_error> parse(int argc, const char *const *argv) const;
 
+    [[nodiscard]] const detail::command_state &state() const noexcept { return state_; }
+    [[nodiscard]] const std::vector<std::unique_ptr<command>> &subcommands() const noexcept { return subcommands_; }
+
   protected:
     detail::option_spec &add_option(detail::option_spec spec);
     detail::command_state state_{};
@@ -87,6 +90,13 @@ multi_option_handle<T> command::multi_option(std::string_view id, std::string_vi
             return actual.error();
         }
         return std::any(std::move(actual.value()));
+    };
+    spec.append_value = [](std::any &bucket, std::any value) {
+        if (!bucket.has_value()) {
+            bucket = std::vector<T>{};
+        }
+        auto &values = *std::any_cast<std::vector<T>>(&bucket);
+        values.push_back(std::any_cast<T>(std::move(value)));
     };
     return multi_option_handle<T>(&add_option(std::move(spec)));
 }
