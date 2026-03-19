@@ -24,6 +24,34 @@ parse_error make_error(error_code code, std::string message, std::string_view to
 
 std::string quoted(std::string_view value) { return "'" + std::string(value) + "'"; }
 
+std::vector<const detail::option_spec *> inherited_option_specs(const command &command_def) {
+    std::vector<const detail::option_spec *> specs{};
+    std::vector<const command *> lineage{};
+    for (auto current = command_def.parent(); current != nullptr; current = current->parent()) {
+        lineage.push_back(current);
+    }
+    std::reverse(lineage.begin(), lineage.end());
+    for (const auto *ancestor : lineage) {
+        for (const auto &spec : ancestor->state().options) {
+            if (spec.kind_value != detail::option_spec::kind::positional) {
+                specs.push_back(&spec);
+            }
+        }
+    }
+    return specs;
+}
+
+std::string option_help_text(const detail::option_spec &spec) {
+    std::string help = spec.help;
+    if (spec.required) {
+        if (!help.empty()) {
+            help += " ";
+        }
+        help += "(required)";
+    }
+    return help;
+}
+
 std::string positional_label(const detail::option_spec &spec) {
     return spec.required ? "<" + spec.id + ">" : "[" + spec.id + "]";
 }
@@ -59,13 +87,14 @@ void append_section_line(std::ostringstream &out, std::string_view label, std::s
 
 std::string format_help(const command &command_def, std::string_view command_path) {
     std::ostringstream out;
+    const auto inherited_options = inherited_option_specs(command_def);
 
     if (!command_def.state().description.empty()) {
         out << command_def.state().description << "\n\n";
     }
 
     out << "Usage: " << command_path;
-    if (!command_def.state().options.empty() || command_def.help_flag_enabled() ||
+    if (!command_def.state().options.empty() || !inherited_options.empty() || command_def.help_flag_enabled() ||
         !command_def.version_text().empty()) {
         out << " [options]";
     }
@@ -94,6 +123,13 @@ std::string format_help(const command &command_def, std::string_view command_pat
         }
         append_section_line(out, "--version", "Show version information");
     }
+    for (const auto *spec : inherited_options) {
+        if (!emitted_option_header) {
+            out << "\nOptions:\n";
+            emitted_option_header = true;
+        }
+        append_section_line(out, option_label(*spec), option_help_text(*spec));
+    }
     for (const auto &spec : command_def.state().options) {
         if (spec.kind_value == detail::option_spec::kind::positional) {
             continue;
@@ -102,7 +138,7 @@ std::string format_help(const command &command_def, std::string_view command_pat
             out << "\nOptions:\n";
             emitted_option_header = true;
         }
-        append_section_line(out, option_label(spec), spec.help);
+        append_section_line(out, option_label(spec), option_help_text(spec));
     }
 
     bool emitted_positional_header = false;
@@ -394,6 +430,7 @@ expected<parse_result, parse_error> parse_impl(const command &command_def, int a
                 if (!sub_result) {
                     return sub_result.error();
                 }
+                sub_result.value().merge_from(result);
                 result.set_subcommand_result(std::move(sub_result.value()));
                 return result;
             }
@@ -535,6 +572,7 @@ command &command::add_command(std::string_view name, std::string_view help_text)
     auto child = std::make_unique<command>(name);
     child->description(help_text);
     child->set_help_flag_enabled(help_flag_enabled());
+    child->parent_ = this;
     subcommands_.push_back(std::move(child));
     return *subcommands_.back();
 }

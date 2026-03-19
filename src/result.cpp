@@ -42,4 +42,16 @@ void parse_result::set_subcommand_result(parse_result result) {
     subcommand_ = std::make_shared<parse_result>(std::move(result));
 }
 
+void parse_result::merge_from(const parse_result &other) {
+    for (const auto &[id, count] : other.counts_) {
+        counts_[id] = count;
+    }
+    for (const auto &[id, value] : other.values_) {
+        values_[id] = value;
+    }
+    for (const auto &[id, value] : other.multi_values_) {
+        multi_values_[id] = value;
+    }
+}
+
 } // namespace clargs

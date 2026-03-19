@@ -78,15 +78,19 @@ void test_required_error() {
 void test_subcommand_dispatch() {
     clargs::parser parser("tool");
     parser.flag("verbose", "--verbose", 'v');
+    parser.option<std::string>("config", "--config").value_name("file");
     auto &build = parser.add_command("build", "Build artifacts");
     build.option<int>("jobs", "--jobs", 'j').required();
 
-    const char *argv[] = {"tool", "-v", "build", "--jobs", "4"};
-    auto result = parser.parse(5, argv);
+    const char *argv[] = {"tool", "-v", "--config", "tool.toml", "build", "--jobs", "4"};
+    auto result = parser.parse(7, argv);
     assert(result);
     assert(result.value().count("verbose") == 1);
+    assert(result.value().get<std::string>("config") == "tool.toml");
     assert(result.value().selected_command() == "build");
     assert(result.value().subcommand_result() != nullptr);
+    assert(result.value().subcommand_result()->count("verbose") == 1);
+    assert(result.value().subcommand_result()->get<std::string>("config") == "tool.toml");
     assert(result.value().subcommand_result()->get<int>("jobs") == 4);
 }
 
@@ -108,6 +112,7 @@ void test_help_request() {
 
 void test_subcommand_help_request() {
     clargs::parser parser("tool");
+    parser.flag("verbose", "--verbose", 'v').help("Enable verbose mode");
     auto &build = parser.add_command("build", "Build artifacts");
     build.option<int>("jobs", "--jobs", 'j').help("Parallel jobs").value_name("count");
 
@@ -116,7 +121,21 @@ void test_subcommand_help_request() {
     assert(!result);
     assert(result.error().code == clargs::error_code::help_requested);
     assert(result.error().message.find("Usage: tool build [options]") != std::string::npos);
+    assert(result.error().message.find("--verbose") != std::string::npos);
     assert(result.error().message.find("--jobs <count>") != std::string::npos);
+}
+
+void test_global_option_after_subcommand_is_rejected_by_subcommand_parser() {
+    clargs::parser parser("tool");
+    parser.flag("verbose", "--verbose", 'v');
+    auto &build = parser.add_command("build", "Build artifacts");
+    build.option<int>("jobs", "--jobs", 'j').required();
+
+    const char *argv[] = {"tool", "build", "--verbose", "--jobs", "4"};
+    auto result = parser.parse(5, argv);
+    assert(!result);
+    assert(result.error().code == clargs::error_code::unknown_option);
+    assert(result.error().token == "--verbose");
 }
 
 void test_invalid_configuration() {
@@ -205,6 +224,7 @@ int main() {
     test_subcommand_dispatch();
     test_help_request();
     test_subcommand_help_request();
+    test_global_option_after_subcommand_is_rejected_by_subcommand_parser();
     test_invalid_configuration();
     test_unknown_subcommand_error();
     test_program_name_used_in_help();

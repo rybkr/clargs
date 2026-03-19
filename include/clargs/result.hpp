@@ -38,6 +38,7 @@ class parse_result {
     std::any &multi_value_slot(std::string_view id);
     void set_selected_command(std::string name);
     void set_subcommand_result(parse_result result);
+    void merge_from(const parse_result &other);
 
   private:
     friend class command;

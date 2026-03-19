@@ -54,6 +54,7 @@ class command {
     [[nodiscard]] bool help_flag_enabled() const noexcept { return allow_help_flag_; }
     [[nodiscard]] virtual std::string display_name(const char *const *argv) const;
     [[nodiscard]] virtual std::string_view version_text() const noexcept;
+    [[nodiscard]] const command *parent() const noexcept { return parent_; }
 
   protected:
     void set_help_flag_enabled(bool enabled) noexcept { allow_help_flag_ = enabled; }
@@ -62,6 +63,7 @@ class command {
     detail::command_state state_{};
     std::vector<std::unique_ptr<command>> subcommands_{};
     bool allow_help_flag_{true};
+    const command *parent_{nullptr};
 };
 
 template<typename T>
