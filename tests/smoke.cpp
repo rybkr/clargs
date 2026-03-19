@@ -214,6 +214,33 @@ void test_missing_value_error_message() {
     assert(result.error().message == "missing value for option '--port'");
 }
 
+void test_validator_error_message() {
+    clargs::parser parser("tool");
+    parser.option<int>("port", "--port", 'p').check([](int value) { return value > 0; }, "must be positive");
+
+    const char *argv[] = {"tool", "--port", "-1"};
+    auto result = parser.parse(3, argv);
+    assert(!result);
+    assert(result.error().code == clargs::error_code::invalid_value);
+    assert(result.error().message == "invalid value for 'port': must be positive");
+}
+
+void test_repeated_options_accumulate() {
+    clargs::parser parser("tool");
+    parser.multi_option<std::string>("include", "--include", 'I').value_name("dir");
+
+    const char *argv[] = {"tool", "--include", "src", "-Iinclude", "--include=tests"};
+    auto result = parser.parse(6, argv);
+    assert(result);
+
+    const auto &includes = result.value().get_all<std::string>("include");
+    assert(includes.size() == 3);
+    assert(includes[0] == "src");
+    assert(includes[1] == "include");
+    assert(includes[2] == "tests");
+    assert(result.value().count("include") == 3);
+}
+
 } // namespace
 
 int main() {
@@ -232,5 +259,7 @@ int main() {
     test_version_in_help();
     test_unknown_option_error_message();
     test_missing_value_error_message();
+    test_validator_error_message();
+    test_repeated_options_accumulate();
     return EXIT_SUCCESS;
 }

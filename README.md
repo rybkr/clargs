@@ -104,3 +104,8 @@ ctest --test-dir build
 ```
 
 The library installs a `clargs::clargs` target and exports package config files for `find_package(clargs CONFIG)`.
+
+## Project notes
+
+- [ROADMAP.md](./ROADMAP.md) captures what is intentionally deferred past v1.
+- [CHANGELOG.md](./CHANGELOG.md) summarizes notable user-facing progress.
