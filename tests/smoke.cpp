@@ -75,6 +75,45 @@ void test_subcommand_dispatch() {
     assert(result.value().subcommand_result()->get<int>("jobs") == 4);
 }
 
+void test_help_request() {
+    clargs::parser parser("tool");
+    parser.description("Example tool");
+    parser.flag("verbose", "--verbose", 'v').help("Enable verbose mode");
+    parser.option<int>("port", "--port", 'p').help("Port to bind");
+    parser.positional<std::string>("input").help("Input file");
+
+    const char *argv[] = {"tool", "--help"};
+    auto result = parser.parse(2, argv);
+    assert(!result);
+    assert(result.error().code == clargs::error_code::help_requested);
+    assert(result.error().message.find("Usage: tool [options] [input]") != std::string::npos);
+    assert(result.error().message.find("-h, --help") != std::string::npos);
+    assert(result.error().message.find("--port <value>") != std::string::npos);
+}
+
+void test_subcommand_help_request() {
+    clargs::parser parser("tool");
+    auto &build = parser.add_command("build", "Build artifacts");
+    build.option<int>("jobs", "--jobs", 'j').help("Parallel jobs");
+
+    const char *argv[] = {"tool", "build", "--help"};
+    auto result = parser.parse(3, argv);
+    assert(!result);
+    assert(result.error().code == clargs::error_code::help_requested);
+    assert(result.error().message.find("Usage: build [options]") != std::string::npos);
+    assert(result.error().message.find("--jobs <value>") != std::string::npos);
+}
+
+void test_invalid_configuration() {
+    clargs::parser parser("tool");
+    parser.flag("help", "--help", 'H');
+
+    const char *argv[] = {"tool"};
+    auto result = parser.parse(1, argv);
+    assert(!result);
+    assert(result.error().code == clargs::error_code::invalid_configuration);
+}
+
 } // namespace
 
 int main() {
@@ -83,5 +122,8 @@ int main() {
     test_duplicate_option_error();
     test_required_error();
     test_subcommand_dispatch();
+    test_help_request();
+    test_subcommand_help_request();
+    test_invalid_configuration();
     return EXIT_SUCCESS;
 }

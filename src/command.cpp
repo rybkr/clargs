@@ -1,7 +1,9 @@
 #include "clargs/command.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -20,6 +22,110 @@ parse_error make_error(error_code code, std::string message, std::string_view to
     return parse_error{code, std::move(message), std::string(token)};
 }
 
+std::string display_name(const command &command_def, const char *const *argv) {
+    if (!command_def.state().name.empty()) {
+        return command_def.state().name;
+    }
+    if (argv != nullptr && argv[0] != nullptr && std::string_view(argv[0]).size() > 0) {
+        return std::string(argv[0]);
+    }
+    return "program";
+}
+
+std::string positional_label(const detail::option_spec &spec) {
+    return spec.required ? "<" + spec.id + ">" : "[" + spec.id + "]";
+}
+
+std::string option_label(const detail::option_spec &spec) {
+    std::string label{};
+    if (spec.short_name.has_value()) {
+        label += "-";
+        label.push_back(*spec.short_name);
+    }
+    if (!spec.long_name.empty()) {
+        if (!label.empty()) {
+            label += ", ";
+        }
+        label += spec.long_name;
+    }
+    if (spec.kind_value == detail::option_spec::kind::option ||
+        spec.kind_value == detail::option_spec::kind::multi_option) {
+        label += " <value>";
+    }
+    return label;
+}
+
+void append_section_line(std::ostringstream &out, std::string_view label, std::string_view help_text) {
+    out << "  " << label;
+    if (!help_text.empty()) {
+        out << '\t' << help_text;
+    }
+    out << '\n';
+}
+
+std::string format_help(const command &command_def, const char *const *argv) {
+    std::ostringstream out;
+    const auto name = display_name(command_def, argv);
+
+    if (!command_def.state().description.empty()) {
+        out << command_def.state().description << "\n\n";
+    }
+
+    out << "Usage: " << name;
+    if (!command_def.state().options.empty() || command_def.help_flag_enabled()) {
+        out << " [options]";
+    }
+
+    for (const auto &spec : command_def.state().options) {
+        if (spec.kind_value == detail::option_spec::kind::positional) {
+            out << ' ' << positional_label(spec);
+        }
+    }
+
+    if (!command_def.subcommands().empty()) {
+        out << " <command>";
+    }
+    out << '\n';
+
+    if (command_def.help_flag_enabled()) {
+        out << "\nOptions:\n";
+        append_section_line(out, "-h, --help", "Show this help message");
+    }
+
+    bool emitted_option_header = command_def.help_flag_enabled();
+    for (const auto &spec : command_def.state().options) {
+        if (spec.kind_value == detail::option_spec::kind::positional) {
+            continue;
+        }
+        if (!emitted_option_header) {
+            out << "\nOptions:\n";
+            emitted_option_header = true;
+        }
+        append_section_line(out, option_label(spec), spec.help);
+    }
+
+    bool emitted_positional_header = false;
+    for (const auto &spec : command_def.state().options) {
+        if (spec.kind_value != detail::option_spec::kind::positional) {
+            continue;
+        }
+        if (!emitted_positional_header) {
+            out << "\nPositional Arguments:\n";
+            emitted_positional_header = true;
+        }
+        append_section_line(out, spec.id, spec.help);
+    }
+
+    if (!command_def.subcommands().empty()) {
+        out << "\nSubcommands:\n";
+        for (const auto &subcommand : command_def.subcommands()) {
+            append_section_line(out, subcommand->state().name, subcommand->state().description);
+        }
+    }
+
+    return out.str();
+}
+
 const command *match_subcommand(const std::vector<std::unique_ptr<command>> &subcommands, std::string_view name) {
     for (const auto &subcommand : subcommands) {
         if (subcommand != nullptr && subcommand->state().name == name) {
@@ -34,8 +140,12 @@ expected<std::monostate, parse_error> validate_configuration(const command &comm
     option_map long_names{};
     short_option_map short_names{};
     std::unordered_map<std::string_view, const detail::option_spec *> ids{};
+    std::unordered_map<std::string_view, const command *> subcommand_names{};
 
     for (const auto &spec : command_def.state().options) {
+        if (spec.id.empty()) {
+            return make_error(error_code::invalid_configuration, "option id must not be empty");
+        }
         if (spec.required && spec.has_default) {
             return make_error(error_code::invalid_configuration,
                               "an option cannot be required and have a default value", spec.id);
@@ -46,8 +156,31 @@ expected<std::monostate, parse_error> validate_configuration(const command &comm
         }
 
         if (spec.kind_value == detail::option_spec::kind::positional) {
+            if (!spec.long_name.empty() || spec.short_name.has_value()) {
+                return make_error(error_code::invalid_configuration,
+                                  "positional arguments cannot have short or long option names", spec.id);
+            }
             has_positional = true;
             continue;
+        }
+
+        if (spec.long_name.empty() && !spec.short_name.has_value()) {
+            return make_error(error_code::invalid_configuration,
+                              "an option must declare at least one short or long name", spec.id);
+        }
+        if (!spec.long_name.empty() &&
+            (spec.long_name.size() < 3 || spec.long_name.rfind("--", 0) != 0 || spec.long_name == "--")) {
+            return make_error(error_code::invalid_configuration, "long option names must begin with --", spec.id);
+        }
+        if (spec.short_name.has_value() && *spec.short_name == '-') {
+            return make_error(error_code::invalid_configuration, "short option names must be a single non-dash character",
+                              spec.id);
+        }
+        if (command_def.help_flag_enabled()) {
+            if (spec.long_name == "--help" || spec.short_name == 'h') {
+                return make_error(error_code::invalid_configuration,
+                                  "built-in help flag conflicts with an explicitly declared option", spec.id);
+            }
         }
 
         if (!spec.long_name.empty() && !long_names.emplace(spec.long_name, &spec).second) {
@@ -63,6 +196,15 @@ expected<std::monostate, parse_error> validate_configuration(const command &comm
     if (has_positional && !command_def.subcommands().empty()) {
         return make_error(error_code::invalid_configuration,
                           "positionals and subcommands cannot be declared on the same command");
+    }
+
+    for (const auto &subcommand : command_def.subcommands()) {
+        if (subcommand == nullptr || subcommand->state().name.empty()) {
+            return make_error(error_code::invalid_configuration, "subcommands must have a non-empty name");
+        }
+        if (!subcommand_names.emplace(subcommand->state().name, subcommand.get()).second) {
+            return make_error(error_code::invalid_configuration, "duplicate subcommand name", subcommand->state().name);
+        }
     }
 
     return std::monostate{};
@@ -211,6 +353,10 @@ expected<parse_result, parse_error> parse_impl(const command &command_def, int a
 
         std::string_view token(argv[i]);
 
+        if (parse_options && command_def.help_flag_enabled() && (token == "--help" || token == "-h")) {
+            return make_error(error_code::help_requested, format_help(command_def, argv), token);
+        }
+
         if (parse_options && token == "--") {
             parse_options = false;
             continue;
@@ -323,6 +469,15 @@ command &command::description(std::string_view text) {
     return *this;
 }
 
+void command::propagate_help_flag(bool enabled) noexcept {
+    set_help_flag_enabled(enabled);
+    for (auto &subcommand : subcommands_) {
+        if (subcommand != nullptr) {
+            subcommand->propagate_help_flag(enabled);
+        }
+    }
+}
+
 flag_handle command::flag(std::string_view id, std::string_view long_name, std::optional<char> short_name) {
     detail::option_spec spec{};
     spec.kind_value = detail::option_spec::kind::flag;
@@ -335,6 +490,7 @@ flag_handle command::flag(std::string_view id, std::string_view long_name, std::
 command &command::add_command(std::string_view name, std::string_view help_text) {
     auto child = std::make_unique<command>(name);
     child->description(help_text);
+    child->set_help_flag_enabled(help_flag_enabled());
     subcommands_.push_back(std::move(child));
     return *subcommands_.back();
 }

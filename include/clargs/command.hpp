@@ -51,11 +51,15 @@ class command {
 
     [[nodiscard]] const detail::command_state &state() const noexcept { return state_; }
     [[nodiscard]] const std::vector<std::unique_ptr<command>> &subcommands() const noexcept { return subcommands_; }
+    [[nodiscard]] bool help_flag_enabled() const noexcept { return allow_help_flag_; }
 
   protected:
+    void set_help_flag_enabled(bool enabled) noexcept { allow_help_flag_ = enabled; }
+    void propagate_help_flag(bool enabled) noexcept;
     detail::option_spec &add_option(detail::option_spec spec);
     detail::command_state state_{};
     std::vector<std::unique_ptr<command>> subcommands_{};
+    bool allow_help_flag_{true};
 };
 
 template<typename T>

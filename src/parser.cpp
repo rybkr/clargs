@@ -10,14 +10,12 @@ parser &parser::version(std::string_view text) {
 }
 
 parser &parser::allow_help_flag(bool enabled) {
-    allow_help_flag_ = enabled;
+    propagate_help_flag(enabled);
     return *this;
 }
 
 std::string_view parser::program_name() const noexcept { return program_name_; }
 
 std::string_view parser::version_text() const noexcept { return version_; }
-
-bool parser::help_flag_enabled() const noexcept { return allow_help_flag_; }
 
 } // namespace clargs

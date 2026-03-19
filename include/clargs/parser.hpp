@@ -17,12 +17,10 @@ class parser final : public command {
 
     [[nodiscard]] std::string_view program_name() const noexcept;
     [[nodiscard]] std::string_view version_text() const noexcept;
-    [[nodiscard]] bool help_flag_enabled() const noexcept;
 
   private:
     std::string program_name_{};
     std::string version_{};
-    bool allow_help_flag_{true};
 };
 
 } // namespace clargs
