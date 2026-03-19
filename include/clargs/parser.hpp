@@ -16,7 +16,7 @@ class parser final : public command {
     parser &allow_help_flag(bool enabled = true);
 
     [[nodiscard]] std::string_view program_name() const noexcept;
-    [[nodiscard]] std::string_view version_text() const noexcept;
+    [[nodiscard]] std::string_view version_text() const noexcept override;
     [[nodiscard]] std::string display_name(const char *const *argv) const override;
 
   private:

@@ -17,6 +17,7 @@ enum class error_code {
     unknown_command,
     invalid_configuration,
     help_requested,
+    version_requested,
 };
 
 struct parse_error {

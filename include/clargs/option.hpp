@@ -69,6 +69,13 @@ template <typename T> class option_handle {
         return *this;
     }
 
+    option_handle &value_name(std::string_view text) {
+        if (spec_ != nullptr) {
+            spec_->value_name = std::string(text);
+        }
+        return *this;
+    }
+
     option_handle &check(validator_fn<T> fn, std::string_view message) {
         if (spec_ != nullptr) {
             spec_->validator_message = std::string(message);
@@ -98,6 +105,13 @@ template <typename T> class multi_option_handle {
     multi_option_handle &required(bool value = true) {
         if (spec_ != nullptr) {
             spec_->required = value;
+        }
+        return *this;
+    }
+
+    multi_option_handle &value_name(std::string_view text) {
+        if (spec_ != nullptr) {
+            spec_->value_name = std::string(text);
         }
         return *this;
     }

@@ -53,6 +53,7 @@ class command {
     [[nodiscard]] const std::vector<std::unique_ptr<command>> &subcommands() const noexcept { return subcommands_; }
     [[nodiscard]] bool help_flag_enabled() const noexcept { return allow_help_flag_; }
     [[nodiscard]] virtual std::string display_name(const char *const *argv) const;
+    [[nodiscard]] virtual std::string_view version_text() const noexcept;
 
   protected:
     void set_help_flag_enabled(bool enabled) noexcept { allow_help_flag_ = enabled; }

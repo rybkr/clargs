@@ -79,7 +79,7 @@ void test_help_request() {
     clargs::parser parser("tool");
     parser.description("Example tool");
     parser.flag("verbose", "--verbose", 'v').help("Enable verbose mode");
-    parser.option<int>("port", "--port", 'p').help("Port to bind");
+    parser.option<int>("port", "--port", 'p').help("Port to bind").value_name("port");
     parser.positional<std::string>("input").help("Input file");
 
     const char *argv[] = {"tool", "--help"};
@@ -88,20 +88,20 @@ void test_help_request() {
     assert(result.error().code == clargs::error_code::help_requested);
     assert(result.error().message.find("Usage: tool [options] [input]") != std::string::npos);
     assert(result.error().message.find("-h, --help") != std::string::npos);
-    assert(result.error().message.find("--port <value>") != std::string::npos);
+    assert(result.error().message.find("--port <port>") != std::string::npos);
 }
 
 void test_subcommand_help_request() {
     clargs::parser parser("tool");
     auto &build = parser.add_command("build", "Build artifacts");
-    build.option<int>("jobs", "--jobs", 'j').help("Parallel jobs");
+    build.option<int>("jobs", "--jobs", 'j').help("Parallel jobs").value_name("count");
 
     const char *argv[] = {"tool", "build", "--help"};
     auto result = parser.parse(3, argv);
     assert(!result);
     assert(result.error().code == clargs::error_code::help_requested);
     assert(result.error().message.find("Usage: tool build [options]") != std::string::npos);
-    assert(result.error().message.find("--jobs <value>") != std::string::npos);
+    assert(result.error().message.find("--jobs <count>") != std::string::npos);
 }
 
 void test_invalid_configuration() {
@@ -136,6 +136,28 @@ void test_program_name_used_in_help() {
     assert(result.error().message.find("Usage: clargs-demo [options]") != std::string::npos);
 }
 
+void test_version_request() {
+    clargs::parser parser("tool");
+    parser.version("1.2.3");
+
+    const char *argv[] = {"tool", "--version"};
+    auto result = parser.parse(2, argv);
+    assert(!result);
+    assert(result.error().code == clargs::error_code::version_requested);
+    assert(result.error().message == "1.2.3");
+}
+
+void test_version_in_help() {
+    clargs::parser parser("tool");
+    parser.version("1.2.3");
+
+    const char *argv[] = {"tool", "--help"};
+    auto result = parser.parse(2, argv);
+    assert(!result);
+    assert(result.error().code == clargs::error_code::help_requested);
+    assert(result.error().message.find("--version") != std::string::npos);
+}
+
 } // namespace
 
 int main() {
@@ -149,5 +171,7 @@ int main() {
     test_invalid_configuration();
     test_unknown_subcommand_error();
     test_program_name_used_in_help();
+    test_version_request();
+    test_version_in_help();
     return EXIT_SUCCESS;
 }

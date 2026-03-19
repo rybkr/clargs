@@ -40,7 +40,9 @@ std::string option_label(const detail::option_spec &spec) {
     }
     if (spec.kind_value == detail::option_spec::kind::option ||
         spec.kind_value == detail::option_spec::kind::multi_option) {
-        label += " <value>";
+        label += " <";
+        label += spec.value_name.empty() ? "value" : spec.value_name;
+        label += ">";
     }
     return label;
 }
@@ -61,7 +63,7 @@ std::string format_help(const command &command_def, std::string_view command_pat
     }
 
     out << "Usage: " << command_path;
-    if (!command_def.state().options.empty() || command_def.help_flag_enabled()) {
+    if (!command_def.state().options.empty() || command_def.help_flag_enabled() || !command_def.version_text().empty()) {
         out << " [options]";
     }
 
@@ -82,6 +84,13 @@ std::string format_help(const command &command_def, std::string_view command_pat
     }
 
     bool emitted_option_header = command_def.help_flag_enabled();
+    if (!command_def.version_text().empty()) {
+        if (!emitted_option_header) {
+            out << "\nOptions:\n";
+            emitted_option_header = true;
+        }
+        append_section_line(out, "--version", "Show version information");
+    }
     for (const auto &spec : command_def.state().options) {
         if (spec.kind_value == detail::option_spec::kind::positional) {
             continue;
@@ -351,6 +360,10 @@ expected<parse_result, parse_error> parse_impl(const command &command_def, int a
             return make_error(error_code::help_requested, format_help(command_def, command_path), token);
         }
 
+        if (parse_options && !command_def.version_text().empty() && token == "--version") {
+            return make_error(error_code::version_requested, std::string(command_def.version_text()), token);
+        }
+
         if (parse_options && token == "--") {
             parse_options = false;
             continue;
@@ -473,6 +486,8 @@ std::string command::display_name(const char *const *argv) const {
     }
     return "program";
 }
+
+std::string_view command::version_text() const noexcept { return {}; }
 
 command &command::description(std::string_view text) {
     state_.description = std::string(text);
