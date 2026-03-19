@@ -22,9 +22,7 @@ parse_error make_error(error_code code, std::string message, std::string_view to
     return parse_error{code, std::move(message), std::string(token)};
 }
 
-std::string quoted(std::string_view value) {
-    return "'" + std::string(value) + "'";
-}
+std::string quoted(std::string_view value) { return "'" + std::string(value) + "'"; }
 
 std::string positional_label(const detail::option_spec &spec) {
     return spec.required ? "<" + spec.id + ">" : "[" + spec.id + "]";
@@ -246,8 +244,8 @@ expected<std::monostate, parse_error> validate_value(const detail::option_spec &
 expected<std::monostate, parse_error> store_option_value(parse_result &result, const detail::option_spec &spec,
                                                          std::string_view raw_value, std::string_view token) {
     if (!spec.converter) {
-        return make_error(error_code::invalid_configuration,
-                          "argument " + quoted(spec.id) + " is missing a converter", spec.id);
+        return make_error(error_code::invalid_configuration, "argument " + quoted(spec.id) + " is missing a converter",
+                          spec.id);
     }
 
     auto converted = spec.converter(raw_value);
@@ -471,7 +469,8 @@ expected<parse_result, parse_error> parse_impl(const command &command_def, int a
             if (parse_options && !command_def.subcommands().empty()) {
                 return make_error(error_code::unknown_command, "unknown command " + quoted(token), token);
             }
-            return make_error(error_code::unexpected_argument, "unexpected positional argument " + quoted(token), token);
+            return make_error(error_code::unexpected_argument, "unexpected positional argument " + quoted(token),
+                              token);
         }
 
         const auto &spec = *positionals[positional_index++];

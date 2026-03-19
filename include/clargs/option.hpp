@@ -37,13 +37,13 @@ struct option_spec {
 
 } // namespace detail
 
-template <typename T> using parser_fn = std::function<expected<T, parse_error>(std::string_view)>;
+template<typename T> using parser_fn = std::function<expected<T, parse_error>(std::string_view)>;
 
-template <typename T> using validator_fn = std::function<bool(const T &)>;
+template<typename T> using validator_fn = std::function<bool(const T &)>;
 
-template <typename T> expected<T, parse_error> from_string(std::string_view value);
+template<typename T> expected<T, parse_error> from_string(std::string_view value);
 
-template <typename T> class option_handle {
+template<typename T> class option_handle {
   public:
     explicit option_handle(detail::option_spec *spec = nullptr) : spec_(spec) {}
 
@@ -91,7 +91,7 @@ template <typename T> class option_handle {
     detail::option_spec *spec_{nullptr};
 };
 
-template <typename T> class multi_option_handle {
+template<typename T> class multi_option_handle {
   public:
     explicit multi_option_handle(detail::option_spec *spec = nullptr) : spec_(spec) {}
 

@@ -25,10 +25,10 @@ const char *to_string(error_code code) noexcept {
     case error_code::invalid_configuration:
         return "invalid_configuration";
     case error_code::help_requested:
-      return "help_requested";
+        return "help_requested";
     case error_code::version_requested:
-      return "version_requested";
-  }
+        return "version_requested";
+    }
     return "unknown_error_code";
 }
 

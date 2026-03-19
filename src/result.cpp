@@ -19,9 +19,7 @@ std::string_view parse_result::selected_command() const noexcept { return select
 
 const parse_result *parse_result::subcommand_result() const noexcept { return subcommand_.get(); }
 
-bool parse_result::contains_value(std::string_view id) const {
-    return values_.find(std::string(id)) != values_.end();
-}
+bool parse_result::contains_value(std::string_view id) const { return values_.find(std::string(id)) != values_.end(); }
 
 bool parse_result::contains_multi_value(std::string_view id) const {
     return multi_values_.find(std::string(id)) != multi_values_.end();

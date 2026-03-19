@@ -10,7 +10,7 @@ namespace clargs {
 
 namespace {
 
-template <typename T> expected<T, parse_error> parse_integral(std::string_view value) {
+template<typename T> expected<T, parse_error> parse_integral(std::string_view value) {
     T parsed{};
     const auto *begin = value.data();
     const auto *end = value.data() + value.size();
@@ -21,7 +21,7 @@ template <typename T> expected<T, parse_error> parse_integral(std::string_view v
     return parsed;
 }
 
-template <typename T> expected<T, parse_error> parse_streamed(std::string_view value) {
+template<typename T> expected<T, parse_error> parse_streamed(std::string_view value) {
     std::istringstream stream{std::string(value)};
     T parsed{};
     stream >> parsed;
@@ -33,7 +33,7 @@ template <typename T> expected<T, parse_error> parse_streamed(std::string_view v
 
 } // namespace
 
-template <typename T> expected<T, parse_error> from_string(std::string_view value) {
+template<typename T> expected<T, parse_error> from_string(std::string_view value) {
     if constexpr (std::is_same_v<T, std::string>) {
         return std::string(value);
     } else if constexpr (std::is_same_v<T, std::string_view>) {

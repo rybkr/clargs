@@ -6,7 +6,7 @@
 
 namespace clargs {
 
-template <typename T, typename E> class expected {
+template<typename T, typename E> class expected {
   public:
     expected(const T &value) : storage_(value) {}
     expected(T &&value) : storage_(std::move(value)) {}
