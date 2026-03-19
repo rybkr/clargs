@@ -34,6 +34,15 @@ endif()
 if(CLARGS_BUILD_EXAMPLES)
   add_executable(clargs_basic examples/basic.cpp)
   target_link_libraries(clargs_basic PRIVATE clargs::clargs)
+
+  add_executable(clargs_repeated_and_validated examples/repeated_and_validated.cpp)
+  target_link_libraries(clargs_repeated_and_validated PRIVATE clargs::clargs)
+
+  add_executable(clargs_custom_type examples/custom_type.cpp)
+  target_link_libraries(clargs_custom_type PRIVATE clargs::clargs)
+
+  add_executable(clargs_subcommands examples/subcommands.cpp)
+  target_link_libraries(clargs_subcommands PRIVATE clargs::clargs)
 endif()
 
 if(CLARGS_BUILD_TESTS)

@@ -230,7 +230,7 @@ void test_repeated_options_accumulate() {
     parser.multi_option<std::string>("include", "--include", 'I').value_name("dir");
 
     const char *argv[] = {"tool", "--include", "src", "-Iinclude", "--include=tests"};
-    auto result = parser.parse(6, argv);
+    auto result = parser.parse(5, argv);
     assert(result);
 
     const auto &includes = result.value().get_all<std::string>("include");

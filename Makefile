@@ -28,3 +28,6 @@ clean: ## Remove build outputs from the build directory.
 
 distclean: ## Remove the entire build directory.
 	rm -rf $(BUILD_DIR)
+
+format: ## Auto-format the source code
+	git ls-files | grep -E '\.[ch](pp)?$$' | xargs clang-format -i

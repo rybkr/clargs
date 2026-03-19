@@ -74,13 +74,23 @@ option_handle<T> command::option(std::string_view id, std::string_view long_name
     spec.id = std::string(id);
     spec.long_name = std::string(long_name);
     spec.short_name = short_name;
-    spec.converter = [parser = std::move(parser)](std::string_view value) -> expected<std::any, parse_error> {
-        auto actual = parser ? parser(value) : from_string<T>(value);
-        if (!actual) {
-            return actual.error();
-        }
-        return std::any(std::move(actual.value()));
-    };
+    if (parser) {
+        spec.converter = [parser = std::move(parser)](std::string_view value) -> expected<std::any, parse_error> {
+            auto actual = parser(value);
+            if (!actual) {
+                return actual.error();
+            }
+            return std::any(std::move(actual.value()));
+        };
+    } else {
+        spec.converter = [](std::string_view value) -> expected<std::any, parse_error> {
+            auto actual = from_string<T>(value);
+            if (!actual) {
+                return actual.error();
+            }
+            return std::any(std::move(actual.value()));
+        };
+    }
     return option_handle<T>(&add_option(std::move(spec)));
 }
 
@@ -92,13 +102,23 @@ multi_option_handle<T> command::multi_option(std::string_view id, std::string_vi
     spec.id = std::string(id);
     spec.long_name = std::string(long_name);
     spec.short_name = short_name;
-    spec.converter = [parser = std::move(parser)](std::string_view value) -> expected<std::any, parse_error> {
-        auto actual = parser ? parser(value) : from_string<T>(value);
-        if (!actual) {
-            return actual.error();
-        }
-        return std::any(std::move(actual.value()));
-    };
+    if (parser) {
+        spec.converter = [parser = std::move(parser)](std::string_view value) -> expected<std::any, parse_error> {
+            auto actual = parser(value);
+            if (!actual) {
+                return actual.error();
+            }
+            return std::any(std::move(actual.value()));
+        };
+    } else {
+        spec.converter = [](std::string_view value) -> expected<std::any, parse_error> {
+            auto actual = from_string<T>(value);
+            if (!actual) {
+                return actual.error();
+            }
+            return std::any(std::move(actual.value()));
+        };
+    }
     spec.append_value = [](std::any &bucket, std::any value) {
         if (!bucket.has_value()) {
             bucket = std::vector<T>{};
@@ -113,13 +133,23 @@ template<typename T> positional_handle command::positional(std::string_view id, 
     detail::option_spec spec{};
     spec.kind_value = detail::option_spec::kind::positional;
     spec.id = std::string(id);
-    spec.converter = [parser = std::move(parser)](std::string_view value) -> expected<std::any, parse_error> {
-        auto actual = parser ? parser(value) : from_string<T>(value);
-        if (!actual) {
-            return actual.error();
-        }
-        return std::any(std::move(actual.value()));
-    };
+    if (parser) {
+        spec.converter = [parser = std::move(parser)](std::string_view value) -> expected<std::any, parse_error> {
+            auto actual = parser(value);
+            if (!actual) {
+                return actual.error();
+            }
+            return std::any(std::move(actual.value()));
+        };
+    } else {
+        spec.converter = [](std::string_view value) -> expected<std::any, parse_error> {
+            auto actual = from_string<T>(value);
+            if (!actual) {
+                return actual.error();
+            }
+            return std::any(std::move(actual.value()));
+        };
+    }
     return positional_handle(&add_option(std::move(spec)));
 }
 
